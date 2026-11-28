@@ -206,6 +206,8 @@ class PositionLifecycleController:
                 confirmed_closed = self._closer.close_position(position)
             except CloseError as exc:
                 failure_code = exc.code
+            except Exception:
+                failure_code = CloseFailureCode.UNKNOWN
             else:
                 if confirmed_closed is True:
                     outcomes.append(PositionOutcome(position, CloseStatus.CLOSED))

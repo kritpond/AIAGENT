@@ -38,6 +38,11 @@ class FakeExchange:
         return self.confirmation
 
 
+class UnexpectedFailureAdapter:
+    def close_position(self, position):
+        raise RuntimeError("simulated adapter failure")
+
+
 def make_position(side=Side.LONG, stop="95"):
     return Position(
         position_id="position-1",
@@ -203,6 +208,24 @@ def test_failed_close_retains_position_and_persists_entry_halt_across_restart(tm
     assert reloaded_store.load().period_key == "2026-11-28"
     assert reloaded_store.load().entries_halted
     assert not reloaded_controller.can_open_new_position(EntryGuards(boot_complete=True))
+
+
+def test_unexpected_adapter_exception_maps_unknown_and_halts_entries(tmp_path):
+    store, controller = make_controller(tmp_path, UnexpectedFailureAdapter())
+    position = make_position()
+
+    cycle = run_management(
+        controller,
+        [position],
+        {"BTC-USD": Decimal("94")},
+    )
+
+    outcome = cycle.outcomes[0]
+    assert outcome.status is CloseStatus.CLOSE_FAILED
+    assert outcome.position == position
+    assert outcome.failure_code is CloseFailureCode.UNKNOWN
+    assert store.load().entries_halted
+    assert not controller.can_open_new_position(EntryGuards(boot_complete=True))
 
 
 def test_failed_close_is_retried_and_success_does_not_clear_latch(tmp_path):
