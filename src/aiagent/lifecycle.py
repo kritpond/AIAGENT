@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from enum import Enum
@@ -17,6 +17,7 @@ class Side(str, Enum):
 class CloseStatus(str, Enum):
     MONITORING = "monitoring"
     CLOSED = "closed"
+    PARTIALLY_CLOSED = "partially_closed"
     CLOSE_FAILED = "close_failed"
 
 
@@ -33,6 +34,17 @@ class CloseError(Exception):
             raise TypeError("code must be a CloseFailureCode")
         self.code = code
         super().__init__(code.value)
+
+
+@dataclass(frozen=True)
+class CloseResult:
+    remaining_quantity: Decimal
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.remaining_quantity, Decimal):
+            raise TypeError("remaining_quantity must be a Decimal")
+        if not self.remaining_quantity.is_finite() or self.remaining_quantity < 0:
+            raise ValueError("remaining_quantity must be finite and non-negative")
 
 
 class MarketDataError(ValueError):
@@ -105,6 +117,7 @@ class PositionOutcome:
     position: Position
     status: CloseStatus
     failure_code: CloseFailureCode | None = None
+    remaining_position: Position | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.position, Position):
@@ -118,8 +131,26 @@ class PositionOutcome:
         if self.status is CloseStatus.CLOSE_FAILED:
             if self.failure_code is None:
                 raise ValueError("a failed close must include a failure_code")
+            if self.remaining_position is not None:
+                raise ValueError("a failed close cannot include a partial position")
+        elif self.status is CloseStatus.PARTIALLY_CLOSED:
+            if self.failure_code is not None:
+                raise ValueError("a partial close cannot include a failure_code")
+            remaining = self.remaining_position
+            if not isinstance(remaining, Position):
+                raise ValueError("a partial close must include the remaining position")
+            if (
+                remaining.position_id != self.position.position_id
+                or remaining.symbol != self.position.symbol
+                or remaining.side is not self.position.side
+                or remaining.stop_price != self.position.stop_price
+                or remaining.quantity >= self.position.quantity
+            ):
+                raise ValueError("remaining position does not match the partial close")
         elif self.failure_code is not None:
             raise ValueError("only a failed close may include a failure_code")
+        elif self.remaining_position is not None:
+            raise ValueError("only a partial close may include a remaining position")
 
 
 @dataclass(frozen=True)
@@ -128,8 +159,8 @@ class ManagementCycle:
 
 
 class PositionCloser(Protocol):
-    def close_position(self, position: Position) -> bool:
-        """Return True only when the position is confirmed closed."""
+    def close_position(self, position: Position) -> bool | CloseResult:
+        """Return True for a full close or a CloseResult for a confirmed fill."""
         ...
 
 
@@ -212,7 +243,34 @@ class PositionLifecycleController:
                 if confirmed_closed is True:
                     outcomes.append(PositionOutcome(position, CloseStatus.CLOSED))
                     continue
-                failure_code = CloseFailureCode.NOT_CONFIRMED
+                if isinstance(confirmed_closed, CloseResult):
+                    remaining_quantity = confirmed_closed.remaining_quantity
+                    if remaining_quantity == 0:
+                        outcomes.append(PositionOutcome(position, CloseStatus.CLOSED))
+                        continue
+                    if remaining_quantity < position.quantity:
+                        remaining_position = replace(
+                            position,
+                            quantity=remaining_quantity,
+                        )
+                        state = state.halt_new_entries(
+                            f"position_partial_close:{position.position_id}"
+                        )
+                        self._state_store.save(state)
+                        outcomes.append(
+                            PositionOutcome(
+                                position=position,
+                                status=CloseStatus.PARTIALLY_CLOSED,
+                                remaining_position=remaining_position,
+                            )
+                        )
+                        continue
+                    if remaining_quantity > position.quantity:
+                        failure_code = CloseFailureCode.UNKNOWN
+                    else:
+                        failure_code = CloseFailureCode.NOT_CONFIRMED
+                else:
+                    failure_code = CloseFailureCode.NOT_CONFIRMED
 
             state = state.halt_new_entries(
                 f"position_close_failed:{position.position_id}:{failure_code.value}"

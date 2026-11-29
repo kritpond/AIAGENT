@@ -1,6 +1,7 @@
 from .lifecycle import (
     CloseError,
     CloseFailureCode,
+    CloseResult,
     CloseStatus,
     EntryGuards,
     MarketDataError,
@@ -12,11 +13,13 @@ from .lifecycle import (
     Side,
     StaleMarketPriceError,
 )
+from .paper import PaperExchange, PaperFill
 from .risk import JsonRiskStateStore, RiskState, RiskStateError, RiskStateNotFound
 
 __all__ = [
     "CloseError",
     "CloseFailureCode",
+    "CloseResult",
     "CloseStatus",
     "EntryGuards",
     "JsonRiskStateStore",
@@ -26,6 +29,8 @@ __all__ = [
     "PositionLifecycleController",
     "PositionOutcome",
     "PriceQuote",
+    "PaperExchange",
+    "PaperFill",
     "RiskState",
     "RiskStateError",
     "RiskStateNotFound",

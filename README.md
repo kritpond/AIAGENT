@@ -8,9 +8,11 @@ This repository currently contains an offline Python library for risk-state pers
 
 - Entry guards prevent opening new positions while boot is incomplete, a kill switch is active, a daily loss limit is breached, or the persisted risk latch is set.
 - Open positions are managed independently of those entry guards. A stop-triggered close must be explicitly confirmed; a failed or unconfirmed close leaves the position in the reported outcome, records a persistent entry halt, and surfaces a typed failure code.
+- Confirmed partial closes return the remaining position and persist an entry halt until an operator deliberately reinitializes risk state.
 - Risk baselines and entry-halt latches are stored atomically. Missing, invalid, oversized, or ambiguous state raises an error instead of silently resetting risk state. Initialize deliberately once; normal saves cannot change the baseline or clear a halt.
+- `PaperExchange` is a local SQLite-backed simulator for position recovery and partial/full close fills. It is not a strategy, market-data source, or backtester.
 - The package contains no exchange client, live/testnet execution, strategy, or profit guarantee. A host application would still need independently reviewed position discovery, price feeds, protective orders, reconciliation, and operational controls before any real-world use.
-- A `PositionCloser` must return `True` only after confirming the close and map expected close failures to `CloseError`; any other return is treated as unconfirmed and halts new entries.
+- A `PositionCloser` must return `True` only after confirming a full close, or a `CloseResult` with the confirmed remaining quantity. Expected close failures should be mapped to `CloseError`; unconfirmed results halt new entries.
 - Prices are `PriceQuote` values with timezone-aware observation times. The caller must pass the current time and a positive maximum quote age; missing, stale, or future-dated prices are rejected before any close is attempted.
 - Stop prices here are local decision thresholds, not exchange-side protective orders. The package does not discover or persist open positions; after a failed close, the host must retain the returned position and continue reconciliation/management. This core alone does not protect an account from market movement or outages.
 - Do not store API credentials in this package's risk-state file.
