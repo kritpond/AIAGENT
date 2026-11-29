@@ -5,8 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aiagent-safety-core"
 version = "0.1.0"
-description = "Offline risk-state and position-lifecycle primitives"
+description = "Offline risk-state, position-lifecycle, and CSV backtesting tools"
 requires-python = ">=3.11"
+
+[project.scripts]
+aiagent-backtest = "aiagent.backtest:main"
+aiagent-market-backtest = "aiagent.market_backtest:main"
 
 [project.optional-dependencies]
 test = ["pytest>=8,<10", "pytest-cov>=5,<8"]

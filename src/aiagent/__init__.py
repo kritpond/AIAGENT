@@ -1,3 +1,17 @@
+from .backtest import (
+    BacktestConfig,
+    BacktestEngine,
+    BacktestMetrics,
+    BacktestResult,
+    BacktestTrade,
+    Candle,
+    EquityPoint,
+    ExitReason,
+    SmaTrendStrategy,
+    Strategy,
+    load_candles_csv,
+    write_trades_csv,
+)
 from .lifecycle import (
     CloseError,
     CloseFailureCode,
@@ -17,11 +31,19 @@ from .paper import PaperExchange, PaperFill
 from .risk import JsonRiskStateStore, RiskState, RiskStateError, RiskStateNotFound
 
 __all__ = [
+    "BacktestConfig",
+    "BacktestEngine",
+    "BacktestMetrics",
+    "BacktestResult",
+    "BacktestTrade",
+    "Candle",
     "CloseError",
     "CloseFailureCode",
     "CloseResult",
     "CloseStatus",
     "EntryGuards",
+    "EquityPoint",
+    "ExitReason",
     "JsonRiskStateStore",
     "MarketDataError",
     "ManagementCycle",
@@ -34,6 +56,10 @@ __all__ = [
     "RiskState",
     "RiskStateError",
     "RiskStateNotFound",
+    "SmaTrendStrategy",
     "Side",
     "StaleMarketPriceError",
+    "Strategy",
+    "load_candles_csv",
+    "write_trades_csv",
 ]
