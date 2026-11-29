@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=65", "wheel>=0.40"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aiagent-safety-core"
+version = "0.1.0"
+description = "Offline risk-state and position-lifecycle primitives"
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10", "pytest-cov>=5,<8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.coverage.run]
+branch = true
+source = ["aiagent"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true
